@@ -1,28 +1,31 @@
-# Tavo Kelionės · Travel search and booking
+# Tavo Kelionės
 
-I built a travel storefront for a Lithuanian agency. Travellers can compare tour operators’ packages and book the agency’s own cruises and group trips in the same interface.
+Tavo Kelionės lists tour operators’ packages alongside the agency’s own cruises and group trips. Both use the same search interface. Operator bookings go through Waavo, while the agency’s own checkout calculates what the traveller owes before sending them to Paysera.
 
-![Destination cards with starting prices and last-minute offers](destinations.jpg)
+![Destinations and starting prices](destinations.jpg)
 
-**My role** · Independent freelance developer, website redesign and booking automation  
-**Full application** · Next.js, TypeScript, Payload CMS, PostgreSQL and Tailwind CSS
+## Deposit calculation
 
-## From search to checkout
+[paymentPlan](payment-plan.ts) takes the offer’s payment rules, a departure, the number of travellers and an optional clock value for tests. It returns the total price, the deposit due now and the date the balance is due.
 
-Travellers choose their destination, departure city, dates, trip length and party size. I mapped the agency’s offers and Waavo’s operator results to a common card layout so travellers can compare them side by side.
+For example, two people book a trip departing on 22 July at €425 each. The agency takes a 20% deposit and requires full payment 21 days before departure.
 
-![Search form for destination, departure city, date, duration and travellers](search.jpg)
+| Booking date in Lithuania | Due at checkout | Remaining balance |
+| --- | ---: | --- |
+| 30 June | €170 | €680 due 1 July |
+| 1 July | €850 | Paid in full |
 
-Operator packages open the selected offer in Waavo’s booking flow. For the agency’s own trips, the site holds seats for 30 minutes during checkout and updates the order when Paysera confirms payment.
+The function rounds the total to cents and rounds the deposit up to the nearest euro. When full payment is due, both `deposit` and `balanceDue` are `null`.
 
-## When is a deposit enough?
+## Why the time zone matters
 
-For a trip departing on 22 July, two places at €425 cost €850. With a 20% deposit and a 21-day payment deadline, the travellers can reserve for €170 through 30 June. Starting at midnight on 1 July in Lithuania, the full €850 is due.
+The deadline changes at midnight in Lithuania. In July that’s 21:00 UTC on the previous day. Using the server’s UTC date would keep the deposit option open for three extra hours.
 
-This public edition isolates that calculation from the client application. [The payment function](payment-plan.ts) uses small input types in place of generated CMS models. [Date helpers](format.ts) handle Lithuanian calendar dates and local formatting.
-
-Run [the three examples](booking.test.mjs) with Node.js 24. They cover deposits, the midnight boundary and trips that require full payment.
+[format.ts](format.ts) uses UTC for arithmetic on date-only values and `Europe/Vilnius` to determine today’s date. [The tests](booking.test.mjs) check both sides of midnight, an ordinary deposit and an offer with no deposit option.
 
 ```sh
+# Node.js 24
 node booking.test.mjs
 ```
+
+![Travel search by destination, departure city, dates, duration and group size](search.jpg)
